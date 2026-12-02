@@ -1,15 +1,60 @@
-# Vectali Python client
+# Vectali Python SDK
 
-Python 3.10+, standard library only at runtime. OpenAPI-derived routes and limits plus a tested Vectali multipart/binary adapter. This is a Vectali template target; Forge does not currently ship a Python generator.
+Official zero-dependency Python client for converting raster artwork to clean SVG, PDF, EPS, and DXF vectors. Requires Python 3.10+ (standard library only, ships `py.typed` for mypy and Pyright).
 
-Clone this repository, run `python -m pip install .` and `python -m unittest discover -s tests`. Package-registry publication is separate.
+[Documentation](https://vectali.com/docs/) · [Code Examples](https://vectali.com/docs/code-examples/) · [API Keys](https://app.vectali.com/api) · [Pricing](https://vectali.com/pricing/#api)
+
+## Install
+
+Install directly from this GitHub release (`v0.3.1`):
+
+```bash
+pip install "git+https://github.com/vectali/vectali-python.git@v0.3.1"
+```
+
+> Every Vectali account includes **3 free hosted API trial conversions** so you can test end-to-end before choosing a plan.
+
+## Quickstart
 
 ```python
+import os
 from pathlib import Path
 from vectali import Vectali
-client = Vectali(api_key)  # read api_key from your environment
+
+client = Vectali(os.environ["VECTALI_API_KEY"])
 result = client.convert_image(Path("logo.png"))
+
+Path("logo.svg").write_text(result["svg"], encoding="utf-8")
 Path("logo.pdf").write_bytes(client.get_vector(result["conversion_id"], vector_format="pdf"))
 ```
 
-convert_image accepts bytes, pathlib.Path (inferring filename/type), or a borrowed binary stream. TypedDict Conversion and BillingSummary keep runtime results as plain dictionaries. The package ships py.typed for mypy/Pyright. get_vector accepts vector_format and the legacy format keyword. Limits: 10 MiB, 4 million pixels, 4096 per side. A successful conversion uses one existing API credit; downloads do not. Idempotency keys are optional and default to UUID v4. Supply and reuse the same key AND bytes after uncertain failures. Vectali().health() works without a token and sends no Authorization header. No automatic retries; HTTP failures raise VectaliError with status, details, request_id and retry_after. Default timeout is 260 seconds. Redirects are refused to protect credentials. Keep keys in environment variables, never source control or browser code. [Generation source](https://github.com/vectali/api-tooling).
+## Key Methods
+
+| Method | Description |
+| --- | --- |
+| `client.convert_image(image, ...)` | Accepts `pathlib.Path` (infers filename and MIME type), `bytes`, or a borrowed binary stream. Returns typed `Conversion` dict. |
+| `client.get_vector(conversion_id, vector_format="pdf")` | Downloads `"svg"`, `"pdf"`, `"eps"`, or `"dxf"` as raw `bytes`. Free after conversion. |
+| `client.get_allowance()` | Returns typed `BillingSummary` dict including monthly allowance, granted credits, and `freeApiConversions`. |
+| `Vectali().health()` | Public health check; works without an API key and sends no `Authorization` header. |
+
+- `VectaliError` exposes `status`, `details`, `request_id`, and `retry_after`.
+- Borrowed binary streams passed to `convert_image` are never closed by the SDK.
+
+## Limits & Billing
+
+| Limit | Value |
+| --- | --- |
+| Input formats | PNG, JPG, GIF, BMP, WebP |
+| Output formats | SVG, PDF, EPS, DXF |
+| Max file size | 10 MiB |
+| Max resolution | 4,000,000 pixels (4096 px max per side) |
+| Billing | 3 free hosted trial conversions included; 1 credit per successful conversion, downloads are free |
+
+- **Idempotent retries:** Every conversion accepts an `Idempotency-Key` (auto-generated UUID v4 if omitted). Reuse the same key and image bytes after an uncertain network error to avoid double-charging.
+- **No automatic retries:** Failed requests raise a structured error with HTTP status, `X-Vectali-Request-Id`, and `Retry-After`.
+- **Server-side only:** Keep `VECTALI_API_KEY` in server environment variables, never in browser code, prompts, or Git.
+- **Safe transport defaults:** 260-second timeout, redirects disabled, and cookies ignored.
+
+---
+
+Apache-2.0 · Source & tests in [vectali/api-tooling](https://github.com/vectali/api-tooling) (`v0.3.1`).
