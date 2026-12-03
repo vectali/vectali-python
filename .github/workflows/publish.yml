@@ -1,0 +1,37 @@
+name: Publish tagged package
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub release tag (vX.Y.Z)
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: generated-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    uses: vectali/api-tooling/.github/workflows/publish-package.yml@b294543f3f59b660035d3b2a1def2db24a019561
+    with:
+      tag: ${{ inputs.tag }}
+      target: python
+      pipeline_revision: b294543f3f59b660035d3b2a1def2db24a019561
+    secrets: inherit
+  publish-python-oidc:
+    needs: publish
+    if: needs.publish.outputs.pypi_oidc == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: pypi-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
