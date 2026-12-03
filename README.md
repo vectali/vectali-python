@@ -14,10 +14,8 @@ Official zero-dependency Python client for converting raster artwork to clean SV
 
 ## Install
 
-Install directly from this GitHub release (`v0.3.1`):
-
 ```bash
-pip install "git+https://github.com/vectali/vectali-python.git@v0.3.1"
+pip install vectali
 ```
 
 > Every Vectali account includes **3 free hosted API trial conversions** so you can test end-to-end before choosing a plan.
@@ -31,18 +29,20 @@ from vectali import Vectali
 
 client = Vectali(os.environ["VECTALI_API_KEY"])
 result = client.convert_image(Path("logo.png"))
+allowance = client.get_allowance()
 
-Path("logo.svg").write_text(result["svg"], encoding="utf-8")
-Path("logo.pdf").write_bytes(client.get_vector(result["conversion_id"], vector_format="pdf"))
+Path("logo.svg").write_text(result.svg, encoding="utf-8")
+Path("logo.pdf").write_bytes(client.get_vector(result.conversion_id, "pdf"))
+print(allowance.free_api_conversions.remaining)
 ```
 
 ## Key Methods
 
 | Method | Description |
 | --- | --- |
-| `client.convert_image(image, ...)` | Accepts `pathlib.Path` (infers filename and MIME type), `bytes`, or a borrowed binary stream. Returns typed `Conversion` dict. |
+| `client.convert_image(image, ...)` | Accepts `pathlib.Path` (infers filename and MIME type), `bytes`, or a borrowed binary stream. Returns a frozen `Conversion` dataclass. |
 | `client.get_vector(conversion_id, vector_format="pdf")` | Downloads `"svg"`, `"pdf"`, `"eps"`, or `"dxf"` as raw `bytes`. Free after conversion. |
-| `client.get_allowance()` | Returns typed `BillingSummary` dict including monthly allowance, granted credits, and `freeApiConversions`. |
+| `client.get_allowance()` | Returns a frozen `BillingSummary` dataclass with monthly allowance, granted credits, and `free_api_conversions`. |
 | `Vectali().health()` | Public health check; works without an API key and sends no `Authorization` header. |
 
 - `VectaliError` exposes `status`, `details`, `request_id`, and `retry_after`.
@@ -65,4 +65,4 @@ Path("logo.pdf").write_bytes(client.get_vector(result["conversion_id"], vector_f
 
 ---
 
-Apache-2.0 · Source & tests in [vectali/api-tooling](https://github.com/vectali/api-tooling) (`v0.3.1`).
+Apache-2.0 · Source & tests in [vectali/api-tooling](https://github.com/vectali/api-tooling) (`v0.4.0`).

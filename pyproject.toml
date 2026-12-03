@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vectali"
-version = "0.3.1"
+version = "0.4.0"
 description = "Vectali API client for image vectorization and vector downloads"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
-authors = [{ name = "Vectali" }]
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Vectali", email = "support@vectali.com" }]
+maintainers = [{ name = "Sacha Arbonel", email = "sacha.arbonel@gmail.com" }]
 keywords = ["vectali", "vectorization", "raster-to-vector", "svg", "sdk"]
 classifiers = [
     "Intended Audience :: Developers",
@@ -30,8 +31,8 @@ Documentation = "https://vectali.com/docs/"
 Repository = "https://github.com/vectali/vectali-python"
 Issues = "https://github.com/vectali/vectali-python/issues"
 
-[tool.setuptools]
-packages = ["vectali"]
+[tool.setuptools.packages.find]
+include = ["vectali", "vectali.*"]
 
 [tool.setuptools.package-data]
-vectali = ["py.typed"]
+"*" = ["py.typed"]

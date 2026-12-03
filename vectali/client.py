@@ -1,90 +1,30 @@
-"""Vectali's stdlib-only client. Generated route/limit constants accompany this adapter."""
+"""Vectali facade around the standard-library Forge client."""
 
-import json
+from contextlib import contextmanager
+import mimetypes
 import re
 import uuid
-import mimetypes
 from pathlib import Path
-from typing import Any, BinaryIO, Literal, Mapping, TypedDict, cast
-from urllib.error import HTTPError
+from typing import Any, BinaryIO, Mapping, cast
 from urllib.parse import urlparse
-from urllib.request import Request, build_opener, HTTPRedirectHandler
-from ._contract import ROUTES, LIMITS, FORMATS, IDEMPOTENCY_PATTERN, PUBLIC_ROUTES
+
+from ._contract import LIMITS, FORMATS, IDEMPOTENCY_PATTERN
+from ._generated import Client, MissingCredentialsError, ResponseError, Upload
+from ._generated.models import (
+    BillingSummary,
+    ClientConvertImageBody,
+    ClientGetVectorFormatParam as VectorFormat,
+    ClientHealthResponse as Health,
+    Conversion,
+)
 from ._version import __version__
-
-
-VectorFormat = Literal["svg", "pdf", "eps", "dxf"]
-
-
-class _ConversionRequired(TypedDict):
-    conversion_id: str
-    svg: str
-    format: Literal["svg"]
-    paths: int
-    processing_ms: int
-    optimized_bytes: int
-
-
-class Conversion(_ConversionRequired, total=False):
-    allowance_used_this_call: Literal[0, 1]
-    reused_result: bool
-
-
-class Credits(TypedDict):
-    available: int
-
-
-class ApiCredits(Credits, total=False):
-    granted: int
-
-
-class FreeExports(TypedDict):
-    limit: Literal[3]
-    used: int
-    remaining: int
-
-
-class WebPro(TypedDict):
-    active: bool
-    status: str | None
-    currentPeriodEnd: str | None
-    cancelAtPeriodEnd: bool
-
-
-class _ApiStarterRequired(WebPro):
-    limit: int
-    used: int
-    remaining: int
-    currentPeriodStart: str | None
-
-
-class ApiStarter(_ApiStarterRequired, total=False):
-    plan: str | None
-
-
-class _BillingRequired(TypedDict):
-    mode: Literal["test", "live"]
-    apiCredits: ApiCredits
-    apiStarter: ApiStarter
-    webCredits: Credits
-    webPro: WebPro
-    freeExports: FreeExports
-    freeApiConversions: FreeExports
-    customerPortalAvailable: bool
-
-
-class BillingSummary(_BillingRequired, total=False):
-    availablePlans: list[str]
-
-
-class Health(TypedDict):
-    ok: Literal[True]
 
 
 class VectaliError(Exception):
     def __init__(self, status: int, details: Any, headers: Mapping[str, str]) -> None:
         self.status = status
         self.details = details
+        self.headers = headers
         diagnostics = {key.lower(): value for key, value in headers.items()}
         self.request_id = diagnostics.get("x-vectali-request-id")
         self.retry_after = diagnostics.get("retry-after")
@@ -95,11 +35,18 @@ class VectaliError(Exception):
         )
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(
-        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
-    ) -> None:
-        return None
+@contextmanager
+def _response_errors():
+    try:
+        yield
+    except MissingCredentialsError:
+        raise ValueError("A Vectali API token is required") from None
+    except ResponseError as error:
+        try:
+            details = error.json()
+        except (ValueError, UnicodeDecodeError):
+            details = None
+        raise VectaliError(error.status_code, details, dict(error.headers.items())) from error
 
 
 class Vectali:
@@ -132,51 +79,20 @@ class Vectali:
             raise ValueError(
                 "base_url must be an HTTPS origin (HTTP allowed on localhost)"
             )
-        self._token = token
-        self._base = base_url.rstrip("/")
-        self._timeout = timeout
-        self._opener = build_opener(_NoRedirect())
-
-    def _request(
-        self,
-        path: str,
-        data: bytes | None = None,
-        headers: Mapping[str, str] | None = None,
-        binary: bool = False,
-    ) -> Any:
-        request_headers = {
-            k: v
-            for k, v in (headers or {}).items()
-            if k.lower() not in ("authorization", "user-agent")
-        }
-        request_headers["User-Agent"] = "vectali-python/" + __version__
-        if path not in PUBLIC_ROUTES:
-            if not self._token:
-                raise ValueError("A Vectali API token is required")
-            request_headers["Authorization"] = "Bearer " + self._token
-        req = Request(self._base + path, data=data, headers=request_headers)
-        try:
-            with self._opener.open(req, timeout=self._timeout) as response:
-                body = response.read()
-                return body if binary else json.loads(body)
-        except HTTPError as error:
-            try:
-                body = error.read()
-            finally:
-                error.close()
-            try:
-                details = json.loads(body)
-            except (ValueError, UnicodeDecodeError):
-                details = None
-            raise VectaliError(
-                error.code, details, dict(error.headers.items())
-            ) from None
+        self._client = Client(
+            token=token,
+            base_url=base_url,
+            timeout=timeout,
+            headers={"User-Agent": "vectali-python/" + __version__},
+        )
 
     def health(self) -> Health:
-        return cast(Health, self._request(ROUTES["health"]))
+        with _response_errors():
+            return self._client.health()
 
     def get_allowance(self) -> BillingSummary:
-        return cast(BillingSummary, self._request(ROUTES["getAllowance"]))
+        with _response_errors():
+            return self._client.get_allowance()
 
     def convert_image(
         self,
@@ -211,23 +127,11 @@ class Vectali:
         if not isinstance(content_type, str) or any(c in content_type for c in '\r\n"'):
             raise ValueError("Invalid image content type")
         safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", str(filename))[:255] or "image.png"
-        boundary = "vectali-" + uuid.uuid4().hex
-        body = (
-            f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{safe_name}"\r\nContent-Type: {content_type}\r\n\r\n'.encode()
-            + image
-            + f"\r\n--{boundary}--\r\n".encode()
-        )
-        return cast(
-            Conversion,
-            self._request(
-                ROUTES["convertImage"],
-                data=body,
-                headers={
-                    "Content-Type": "multipart/form-data; boundary=" + boundary,
-                    "Idempotency-Key": idempotency_key,
-                },
-            ),
-        )
+        with _response_errors():
+            return self._client.convert_image(
+                idempotency_key=idempotency_key,
+                body=ClientConvertImageBody(image=Upload(image, safe_name, content_type)),
+            )
 
     def get_vector(
         self, conversion_id: str, vector_format: VectorFormat = "svg", **legacy: str
@@ -246,12 +150,7 @@ class Vectali:
             or vector_format not in FORMATS
         ):
             raise ValueError("Supply a conversion UUID and svg, pdf, eps or dxf")
-        return cast(
-            bytes,
-            self._request(
-                ROUTES["getVector"]
-                .replace("{conversion_id}", conversion_id)
-                .replace("{format}", vector_format),
-                binary=True,
-            ),
-        )
+        with _response_errors():
+            return self._client.get_vector(
+                conversion_id=conversion_id, format=vector_format
+            ).data
