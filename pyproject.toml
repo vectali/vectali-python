@@ -6,11 +6,29 @@ build-backend = "setuptools.build_meta"
 name = "vectali"
 version = "0.3.1"
 description = "Vectali API client for image vectorization and vector downloads"
+readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Vectali" }]
+keywords = ["vectali", "vectorization", "raster-to-vector", "svg", "sdk"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+    "Typing :: Typed",
+]
 
 [project.urls]
+Homepage = "https://vectali.com"
+Documentation = "https://vectali.com/docs/"
 Repository = "https://github.com/vectali/vectali-python"
+Issues = "https://github.com/vectali/vectali-python/issues"
 
 [tool.setuptools]
 packages = ["vectali"]
