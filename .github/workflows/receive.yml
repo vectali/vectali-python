@@ -23,6 +23,7 @@ jobs:
       pipeline_revision: 947e00c5c8dcb523f923802001de0c4dbcb553a8
     secrets: inherit
   publish-python-oidc:
+    environment: pypi
     needs: receive
     if: needs.receive.outputs.pypi_oidc == 'true'
     runs-on: ubuntu-latest
