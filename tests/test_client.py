@@ -177,6 +177,33 @@ class ClientTests(unittest.TestCase):
                 thread.join()
         self.assertEqual(calls, [("/api/v1/billing", "Bearer test-only")])
 
+    def test_conversion_options_and_response_fields(self):
+        from email.parser import BytesParser
+        from email.policy import default
+        expected = [
+            {},
+            {"remove_background": "graphic", "enhance": "clean2x", "palette": "#1A2B3C,#FF5500", "geometric_snap": "cad", "store": "false"},
+            {"remove_checkerboard": "false", "geometry_snap": "standard", "store": "true", "palette": "#1A2B3C,#FF5500"},
+        ]
+        def send(req, timeout):
+            message = BytesParser(policy=default).parsebytes(
+                ("Content-Type: " + req.get_header("Content-type") + "\r\n\r\n").encode() + req.data
+            )
+            fields = {part.get_param("name", header="content-disposition"): part.get_content().strip()
+                      for part in message.iter_parts() if part.get_param("name", header="content-disposition") != "image"}
+            self.assertEqual(fields, expected.pop(0))
+            return Reply({**CONVERSION, "background_path": "deterministic_solid", "enhance_path": "clean2x", "checkerboard_detected": False, "stored": False})
+        with patch("urllib.request.OpenerDirector.open", side_effect=send):
+            client = Vectali("test-only")
+            result = client.convert_image(b"x")
+            self.assertEqual(result.background_path, "deterministic_solid")
+            self.assertEqual(result.enhance_path, "clean2x")
+            self.assertIs(result.checkerboard_detected, False)
+            self.assertIs(result.stored, False)
+            client.convert_image(b"x", remove_background="graphic", enhance="clean2x", palette=["#1A2B3C", "#FF5500"], geometric_snap="cad", store=False)
+            client.convert_image(b"x", remove_checkerboard=False, geometry_snap="standard", store=True, palette="#1A2B3C,#FF5500")
+        self.assertEqual(expected, [])
+
     def test_validation(self):
         with self.assertRaises(ValueError):
             Vectali("x", "http://unsafe.example")

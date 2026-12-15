@@ -41,12 +41,16 @@ class BillingSummary(_types.Model):
 @_dc.dataclass(frozen=True, kw_only=True)
 class Conversion(_types.Model):
     allowance_used_this_call: _t.Optional[_t.Union[_t.Literal[0, 1], int]] = None
+    background_path: _t.Optional[_t.Union[_t.Literal["preserved", "already_transparent", "deterministic_solid", "deterministic_checkerboard", "needs_neural", "neural_foreground"], str]] = None
+    checkerboard_detected: _t.Optional[bool] = None
     conversion_id: str
+    enhance_path: _t.Optional[_t.Union[_t.Literal["off", "clean2x"], str]] = None
     format: _t.Union[_t.Literal["svg"], str]
     optimized_bytes: int
     paths: int
     processing_ms: int
     reused_result: _t.Optional[bool] = None
+    stored: _t.Optional[_t.Literal[False]] = None
     svg: str
 
 
@@ -58,7 +62,14 @@ class Error(_types.Model):
 
 @_dc.dataclass(frozen=True, kw_only=True)
 class ClientConvertImageBody(_types.Model):
+    enhance: _t.Union[_t.Literal["off", "auto", "clean2x"], _types.Unset] = _types.UNSET
+    geometric_snap: _t.Union[_t.Literal["off", "standard", "cad"], _types.Unset] = _types.UNSET
+    geometry_snap: _t.Union[_t.Literal["off", "standard", "cad"], _types.Unset] = _types.UNSET
     image: _types.Upload
+    palette: _t.Union[str, _types.Unset] = _types.UNSET
+    remove_background: _t.Union[_t.Literal["preserve", "auto", "graphic"], _types.Unset] = _types.UNSET
+    remove_checkerboard: _t.Union[_t.Literal["true", "false"], _types.Unset] = _types.UNSET
+    store: _t.Union[_t.Literal["true", "false"], _types.Unset] = _types.UNSET
 
 
 ClientGetVectorFormatParam: _t.TypeAlias = _t.Literal["svg", "pdf", "eps", "dxf"]
@@ -116,6 +127,10 @@ class BillingSummaryWebCredits(_types.Model):
 @_dc.dataclass(frozen=True, kw_only=True)
 class BillingSummaryWebPro(_types.Model):
     active: bool
+    api_conversions: _t.Optional["models.BillingSummaryWebProApiConversions"] = _dc.field(
+        default=None,
+        metadata={"wire_name": "apiConversions"},
+    )
     cancel_at_period_end: bool = _dc.field(
         metadata={"wire_name": "cancelAtPeriodEnd"},
     )
@@ -123,3 +138,10 @@ class BillingSummaryWebPro(_types.Model):
         metadata={"wire_name": "currentPeriodEnd"},
     )
     status: _t.Union[str, None]
+
+
+@_dc.dataclass(frozen=True, kw_only=True)
+class BillingSummaryWebProApiConversions(_types.Model):
+    limit: int
+    remaining: int
+    used: int

@@ -5,11 +5,12 @@ import mimetypes
 import re
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Mapping, cast
+from typing import Any, BinaryIO, Mapping, Sequence, cast
 from urllib.parse import urlparse
 
 from ._contract import LIMITS, FORMATS, IDEMPOTENCY_PATTERN
 from ._generated import Client, MissingCredentialsError, ResponseError, Upload
+from ._generated._types import UNSET
 from ._generated.models import (
     BillingSummary,
     ClientConvertImageBody,
@@ -101,6 +102,13 @@ class Vectali:
         filename: str | None = None,
         content_type: str | None = None,
         idempotency_key: str | None = None,
+        remove_background: str | None = None,
+        remove_checkerboard: bool | None = None,
+        enhance: str | None = None,
+        palette: str | Sequence[str] | None = None,
+        geometric_snap: str | None = None,
+        geometry_snap: str | None = None,
+        store: bool | None = None,
     ) -> Conversion:
         """Convert bytes, a Path, or a borrowed binary stream. Never auto-retries."""
         if isinstance(image, Path):
@@ -130,7 +138,16 @@ class Vectali:
         with _response_errors():
             return self._client.convert_image(
                 idempotency_key=idempotency_key,
-                body=ClientConvertImageBody(image=Upload(image, safe_name, content_type)),
+                body=ClientConvertImageBody(
+                    image=Upload(image, safe_name, content_type),
+                    remove_background=remove_background if remove_background is not None else UNSET,
+                    remove_checkerboard=UNSET if remove_checkerboard is None else str(remove_checkerboard).lower(),
+                    enhance=enhance if enhance is not None else UNSET,
+                    palette=UNSET if palette is None else palette if isinstance(palette, str) else ",".join(palette),
+                    geometric_snap=geometric_snap if geometric_snap is not None else UNSET,
+                    geometry_snap=geometry_snap if geometry_snap is not None else UNSET,
+                    store=UNSET if store is None else str(store).lower(),
+                ),
             )
 
     def get_vector(
